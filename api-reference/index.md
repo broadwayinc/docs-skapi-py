@@ -1,6 +1,6 @@
 # API Reference
 
-Every method of skapi-py 2.7.0. Each one raises [`SkapiError`](/introduction/errors) on failure.
+Every method of skapi-py 2.8.0. Each one raises [`SkapiError`](/introduction/errors) on failure.
 
 ## [Connection](/api-reference/connection)
 

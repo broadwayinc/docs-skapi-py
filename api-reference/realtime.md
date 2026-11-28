@@ -8,7 +8,7 @@ See [Connecting to Realtime](/realtime/connecting) and [Groups and Messages](/re
 skapi.connect_realtime(callback) -> None
 ```
 
-Opens the realtime connection and returns once it is open. `callback(event)` runs on a background thread for every event; see [Events](/realtime/connecting#events). Called again while connected, it only swaps the callback. Called while another connect is still opening, it waits for that one and then does the same. The connection reopens on its own after a drop. Status changes of forwarded requests sent with `notify` never reach the callback; see [on_request_status](/api-reference/api-bridge#on-request-status).
+Opens the realtime connection and returns once it is open. `callback(event)` runs on a background thread for every event; see [Events](/realtime/connecting#events). `"message"` and `"private"` events carry `sender_type` (`"owner"`, `"admin"` or `"user"`), set by the server from the sender's login; see [Trusting the Sender](/realtime/trust). Called again while connected, it only swaps the callback. Called while another connect is still opening, it waits for that one and then does the same. The connection reopens on its own after a drop. Status changes of forwarded requests sent with `notify` never reach the callback; see [on_request_status](/api-reference/api-bridge#on-request-status).
 
 ### Errors
 
@@ -55,6 +55,15 @@ skapi.post_realtime(message, recipient: str, notification: dict | None = None) -
 Sends any JSON value to a user (`recipient` is a user ID) or to the group you joined (`recipient` is its name). Returns `{"type": "success", "message": "Message sent."}`.
 
 `notification`: `{"title": str, "body": str, "config"?: {"always": bool}}`, a web push for recipients in a browser. See [Notifications](/realtime/groups#notifications).
+
+The return value means the message left this program. The server then checks the project's [send limits](/realtime/limits); a refusal reaches the `connect_realtime` callback as `{"type": "error", "message": ...}`, with one of:
+
+| message | what happens |
+|---|---|
+| `Limit reached: a user can send N realtime messages a minute.` | The message is not delivered. |
+| `This project does not allow users to send realtime messages.` | The message is not delivered. |
+| `Limit reached: a user can send N notifications a minute. The notification was not sent.` | The message is delivered, without its notification. |
+| `This project does not allow users to send notifications. The notification was not sent.` | The message is delivered, without its notification. |
 
 ### Errors
 

@@ -59,6 +59,8 @@ export const sidebar = [
     items: [
       { text: 'Connecting', link: '/realtime/connecting' },
       { text: 'Groups and Messages', link: '/realtime/groups' },
+      { text: 'Trusting the Sender', link: '/realtime/trust' },
+      { text: 'Send Limits', link: '/realtime/limits' },
     ],
   },
   {
