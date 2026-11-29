@@ -53,7 +53,7 @@ Both are bounded by the password. The key is derived with PBKDF2 (600,000 rounds
 ## Turning it on
 
 ::: warning Users who log in with OpenID cannot use encryption
-An OpenID user ([open_id_login](/api-reference/authentication#open-id-login)) never sets a password: their account password is created by Skapi, so a key made from it would not protect anything from the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they **cannot save records with `"access_group": "private"`** (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`. Their other records work as usual.
+An OpenID user ([open_id_login](/api-reference/authentication#open-id-login)) signs in through the provider, without a password, so a key made from a password would not protect anything from the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they **cannot save records with `"access_group": "private"`** (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`. Their other records work as usual.
 :::
 
 ```python
@@ -186,7 +186,7 @@ Files uploaded to an encrypted private record are encrypted too. [get_file](/dat
 
 - **Size.** Encryption adds about a third, so a single record holds about 1.5 MB of data instead of 2 MB; more raises `ENCRYPTED_DATA_TOO_LARGE`. An update over 256 KB once encrypted is stored as a file next to the record; [post_records](/api-reference/database#post-records) refuses such updates, save them with `post_record`. A record holding more than one such file (left by older SDKs) is read from the newest, and the extra files are removed on its next update.
 - **Whole updates only.** `data` is one sealed value, so changing one field means read, change, write. Updating a record without `data` (only its index, tags, and so on) is fine.
-- **OpenID accounts cannot use encryption.** Their password comes from Skapi, so encryption would protect nothing against the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they cannot save private records (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`.
+- **OpenID accounts cannot use encryption.** They sign in through the provider, without a password, so encryption would protect nothing against the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they cannot save private records (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`.
 - **Reserved names.** `__skapi_enc__` in record data, `__skenc__` in a file field name, and the table `__skapi__keyring` (where each user's keyring lives).
 - **One project.** Encrypted records cannot be written to another project through `service`/`owner`; use a separate `Skapi` object.
 - **Server-side reads.** Nothing on the server can read encrypted data: no search on it, and the project owner sees `data` withheld.

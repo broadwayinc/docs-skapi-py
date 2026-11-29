@@ -44,4 +44,6 @@ print(skapi.reset_password("user@example.com", "123456", "new password"))
 # SUCCESS: New password has been set.
 ```
 
+A user who signs in with OpenID can set a password of their own the same way. It works next to OpenID sign-in only when the reset code went to the e-mail the OpenID provider shares. Otherwise the account's existing sessions stop being renewed, so the user signs in again, and the next OpenID sign-in takes the account over again: it replaces the password and signs the account out on every device. See [OpenID Login](/authentication/openid#a-password-of-their-own).
+
 Resetting the password does not turn off [two-step login](/authentication/mfa#lost-phone). It does sign the account out on every other device: each one is signed out the next time it refreshes its login (within a day at most).

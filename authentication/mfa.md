@@ -55,7 +55,7 @@ def log_in(email, password):
 - **3 minutes.** Call `verify_mfa()` within 3 minutes of `login()`. After that it raises `INVALID_REQUEST` (`The sign-in has expired. Call login() again.`).
 - **Same object.** The waiting login is kept in memory on this `Skapi` object only, never in `storage`. A new object or a new run must call `login()` again.
 - **Wrong code.** `INVALID_CODE` (`Incorrect authenticator code.`) can be retried with the next code. A code that was already used raises `INVALID_CODE` too: wait for the app to show a new one.
-- [`open_id_login()`](/authentication/openid) works the same way. `verify_mfa()` then returns the profile alone, without the `openid` values.
+- [`open_id_login()`](/authentication/openid#two-step-login) works the same way. `verify_mfa()` then returns the profile alone, without the `openid` values. An account that has both a password of its own and two-step login cannot sign in with OpenID: `open_id_login()` raises `INVALID_REQUEST` (`This account signs in with its password and an authenticator app code. Sign in with the password.`). [Merging](/authentication/openid#merging-with-an-existing-account) an account with OpenID turns its authenticator app off, and so does an OpenID sign-in that takes over an account Skapi cannot confirm belongs to the user; the user can set it up again once signed in. An existing OpenID account keeps its authenticator app when it [moves to the 2.8.0 sign-in](/authentication/openid#existing-accounts).
 
 ## Checking and turning it off
 
