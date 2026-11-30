@@ -171,7 +171,7 @@ Changes the signed-in user's own profile and returns the updated profile. Takes 
 skapi.change_password(current_password: str, new_password: str) -> str
 ```
 
-Returns `"SUCCESS: Password has been changed."`
+Returns `"SUCCESS: Password has been changed."` With record encryption on, it moves the user's data key to the new password, so no encryption recovery code is needed; while encryption is locked it raises `ENCRYPTION_LOCKED` and the password stays as it was.
 
 | code | message |
 |---|---|
@@ -206,7 +206,9 @@ skapi.reset_password(email: str, code: str | int, new_password: str) -> str
 
 Sets a new password with the code from `forgot_password()`. Returns `"SUCCESS: New password has been set."` A wrong or expired code raises the server's code and message, for example `CodeMismatchException`.
 
-On an account that signs in with OpenID, the new password works next to OpenID sign-in only when the reset code went to the e-mail the OpenID provider shares. Otherwise the account's existing sessions stop being renewed, so the user signs in again, and the next OpenID sign-in from 2.8.0 takes the account over again: it replaces the password and signs the account out on every device. If the account's e-mail is not the one the provider shares, that sign-in first raises `ACCOUNT_EXISTS` (merge). See [A password of their own](/authentication/openid#a-password-of-their-own).
+With record encryption on, the reset cannot open the user's encrypted records: the user signs in with the new password and unlocks once with their encryption recovery code. See [When the recovery code is needed](/database/encryption#when-the-recovery-code-is-needed).
+
+On an account that signs in with OpenID, the new password works next to OpenID sign-in only when the reset code went to the e-mail the OpenID provider shares. Otherwise the account's existing sessions stop being renewed, so the user signs in again. In a program with encryption off, the next OpenID sign-in from 2.8.0 takes the account over again: it replaces the password and signs the account out on every device. If the account's e-mail is not the one the provider shares, that sign-in first raises `ACCOUNT_EXISTS` (merge). With `encryption=True`, OpenID sign-in is refused, usually with `ACCOUNT_EXISTS`, and calling again with `merge` does not help: the user signs in with [login](#login) and the new password. See [A password of their own](/authentication/openid#a-password-of-their-own).
 
 | code | message |
 |---|---|
@@ -275,19 +277,19 @@ skapi.open_id_login(token: str, id: str, merge: bool | str | list[str] | None = 
 
 Signs in through the OpenID logger `id` with a token from the provider, creating the account on first use. `merge=True` merges into an existing account with the same login ID; a list of attribute names also copies those OpenID attributes. A merge replaces the account's password, signs the account out on every device and turns off its authenticator app; if the account's e-mail is not the one the provider shares, that e-mail stops counting as verified. An existing OpenID account, including one made by an older SDK, is signed out on its other devices once, on its first OpenID sign-in from 2.8.0, while it moves to the new sign-in; its authenticator app stays on, unless the account was taken over through a merge or Skapi cannot confirm it belongs to the user. A new account's e-mail is marked verified unless the provider says it is not. `template={"welcome": "<message_id>"}` uses an uploaded template for the welcome e-mail.
 
-No password reaches the program: the server answers with a sign-in proof that lives 5 minutes, and the SDK finishes the sign-in with it at once. Accounts with two-step login, and objects made with `encryption=True`, sign in as before 2.8.0. With `encryption=True`, the sign-in also sets up and unlocks the user's encryption. See [OpenID Login](/authentication/openid).
+No password reaches the program: the server answers with a sign-in proof that lives 5 minutes, and the SDK finishes the sign-in with it at once. Accounts with two-step login, and objects made with `encryption=True`, sign in as before 2.8.0. With `encryption=True`, the sign-in also sets up and unlocks the user's encryption; after a merge with a password account that already had encryption set up (it had signed in with its password while encryption was on), after the project's OpenID logger is deleted and registered again, or after a change of the server key Skapi uses for OpenID sign-in, the sign-in succeeds with encryption locked: unlock it once with [unlock_encryption_with_recovery_code](/api-reference/encryption#unlock-encryption-with-recovery-code) (after a merge, `unlock_encryption()` with the old password works too), and later OpenID sign-ins on any device open it by themselves (see [When the recovery code is needed](/database/encryption#when-the-recovery-code-is-needed)). See [OpenID Login](/authentication/openid).
 
 Returns `{"userProfile": dict, "openid": dict}`. Can raise `MFA_REQUIRED`, `USER_IS_DISABLED` and `REQUEST_EXCEED` like [login](#login).
 
 | code | message |
 |---|---|
-| `ACCOUNT_EXISTS` | `The account already exists.` (ask the user, then retry with `merge`) |
+| `ACCOUNT_EXISTS` | `The account already exists.` (ask the user, then retry with `merge`; with `encryption=True` on an OpenID account whose password was reset, `merge` does not help: sign in with `login()`) |
 | `INVALID_REQUEST` | `The account needs to be confirmed.` |
 | `INVALID_REQUEST` | `The OpenID sign-in could not be completed. Please try again.` (the sign-in proof was refused or expired: call again) |
 | `INVALID_REQUEST` | `The account changed during the OpenID sign-in. Please try again.` (the account changed while the sign-in was being completed, for example a password reset finished at the same moment: call again) |
 | `INVALID_REQUEST` | `This account signs in with its password and an authenticator app code. Sign in with the password.` |
 | `INVALID_REQUEST` | `The OpenID provider has not verified this e-mail.` (the logger identifies users by e-mail and the provider says this e-mail is not verified; not with `encryption=True`) |
-| `INVALID_REQUEST` | `This account has its own password. Update the app to the latest Skapi SDK to sign in with OpenID, or sign in with the password.` (with `encryption=True`, or skapi 2.7.0 and older) |
+| `INVALID_REQUEST` | `This account has its own password. Update the app to the latest Skapi SDK to sign in with OpenID, or sign in with the password.` (with `encryption=True`, or skapi 2.7.0 and older, only on an account whose password was reset with the code sent to the provider's e-mail after a 2.8.0 OpenID sign-in from a program with encryption off) |
 | `EXISTS` | `The login ID of this OpenID account is already used by another account.` |
 | `INVALID_PARAMETER` | `"merge" should be type: <boolean \| string[]>.` / `"merge" array items should be type: <string>.` |
 | `INVALID_PARAMETER` | `"template.welcome" should be a non-empty <string> (template message_id).` |

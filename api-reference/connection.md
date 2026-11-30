@@ -47,4 +47,4 @@ The project's name and settings, and the caller as the server sees it. `refresh=
 }
 ```
 
-`"encryption_recovery"` holds the user's encryption recovery code on the first call after it was created (their first password login with encryption on), and `None` after that, with a `"message"` saying what to do. See [Encryption recovery codes](/database/encryption#encryption-recovery-codes).
+`"encryption_recovery"` holds the user's encryption recovery code on the first call after it was created (their first sign-in with encryption on, with a password or with OpenID), and `None` after that, with a `"message"` saying what to do. See [Encryption recovery codes](/database/encryption#encryption-recovery-codes).

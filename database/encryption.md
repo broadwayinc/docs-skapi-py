@@ -5,16 +5,16 @@ skapi-py can encrypt the `data` of private records, and the files attached to th
 ::: danger A lost password means lost data
 **If a user loses their password, their encrypted private data is lost.** Resetting the password gets them back into their account, but it cannot open their encrypted records. Nobody can recover them: not you, and not Skapi.
 
-The **only** way back is the user's [encryption recovery code](#encryption-recovery-codes), and only if they saved it **while they still had access to their account**: the code shown once at their first login with encryption on (in `get_connection_info()["encryption_recovery"]`), or a new one from `regenerate_encryption_recovery_code()`. Once the password is lost, a code can no longer be made.
+The **only** way back is the user's [encryption recovery code](#encryption-recovery-codes), and only if they saved it **while they still had access to their account**: the code shown once at their first sign-in with encryption on (in `get_connection_info()["encryption_recovery"]`), or a new one from `regenerate_encryption_recovery_code()`. Once the password is lost, a new code can be made only on a device that is still signed in and unlocked.
 
-Before you turn encryption on, make sure your app shows the code to your users and tells them to keep it, and warn them in your password reset flow.
+Before you turn encryption on, make sure your app shows the code to your users and tells them to keep it, and warn them in your password reset flow. When the code is needed, and when it is not, is in [When the recovery code is needed](#when-the-recovery-code-is-needed).
 :::
 
 It is off by default, and it covers less than "everything is encrypted". In particular:
 
 - Only `data` and the **contents** of attached files are covered. Index values, tags, file names and the record's other fields stay readable to the server, because queries run on them.
 - The strength is capped by the user's password.
-- A forgotten password with no saved [encryption recovery code](#encryption-recovery-codes) means the data is gone.
+- A forgotten password with no saved [encryption recovery code](#encryption-recovery-codes) and no device still signed in and unlocked means the data is gone.
 
 ## Install
 
@@ -97,7 +97,7 @@ skapi.unlock_encryption("password")
 # {"status": "unlocked"}
 ```
 
-`unlock_encryption()` only opens encryption that is already set up. It is set up at the first login with the password, so an account that has never logged in with its password gets `NOT_EXISTS`.
+`unlock_encryption()` only opens encryption that is already set up. It is set up at the first login with the password, or, for an OpenID account, at its first `open_id_login()` with encryption on. An account that has never signed in either way with encryption on gets `NOT_EXISTS`.
 
 While locked, private records read as `data: None` with `encrypted: {"status": "failed", "reason": "NO_SESSION_KEY"}`, and writing one raises `ENCRYPTION_LOCKED`. [lock_encryption](/api-reference/encryption#lock-encryption) and [logout](/api-reference/authentication#logout) forget the keys. A lock keeps an encryption recovery code that was not collected yet, so the next `get_connection_info()` still returns it, once; a logout drops it.
 
@@ -105,7 +105,7 @@ While locked, private records read as `data: None` with `encrypted: {"status": "
 
 Encryption works for OpenID users with nothing extra to do. With encryption on, [open_id_login](/api-reference/authentication#open-id-login) signs in with the password Skapi makes for the account, and the SDK sets up and unlocks the keyring with that password, the same way as a password login. The first OpenID sign-in creates the keyring and the [encryption recovery code](#encryption-recovery-codes), so show the code to OpenID users too.
 
-The program never sees that password, so it cannot pass it to `unlock_encryption()`. To unlock a restored session of an OpenID user, call `open_id_login()` again.
+The program never sees that password, so it cannot pass it to `unlock_encryption()`. To unlock a restored session of an OpenID user, call `open_id_login()` again. After a merge, after the project's OpenID logger is deleted and registered again, or after the server key changes, see [When the recovery code is needed](#when-the-recovery-code-is-needed).
 
 ## Reading what you cannot decrypt
 
@@ -128,15 +128,62 @@ With `"withheld": "sentinel"`, `data` is `{"__skapi_no_access__": True, "reason"
 
 Every change to the keyring (a password change, an encryption recovery code used or made again) reads the keyring again right before it writes, and changes only its own wraps. When two devices change the keyring at the same time, neither removes what the other added.
 
-A **reset** ([forgot_password](/api-reference/authentication#forgot-password) and [reset_password](/api-reference/authentication#reset-password)) proves the e-mail address, not the old password, so it cannot open the keyring. After a reset, the user's encrypted data opens only with their encryption recovery code.
+A **reset** ([forgot_password](/api-reference/authentication#forgot-password) and [reset_password](/api-reference/authentication#reset-password)) proves the e-mail address, not the old password, so it cannot open the keyring. After a reset, the user's encrypted data opens only with their encryption recovery code, or on a device still signed in and unlocked, which can also make a new code. See [When the recovery code is needed](#when-the-recovery-code-is-needed).
+
+## When the recovery code is needed
+
+**Why.** The user's data key is locked with their password, in your program, and Skapi never sees it. A password reset proves the user controls their e-mail, not that they know the old password. So after a reset, nothing can unlock the old key except the encryption recovery code, or a device still signed in and unlocked, which can also make a new code. That is on purpose: Skapi cannot open your users' encrypted data.
+
+Skapi never stores the code either. Your program gets it once: in `get_connection_info()["encryption_recovery"]` after the user's first sign-in with encryption on, and after that in `encryptionRecoveryCode`, the result of each unlock with a code. Show it to the user and tell them to keep it. Every use gives a new code, and the old one stops working. The rules are the same for password accounts and OpenID accounts.
+
+**It is needed:**
+
+- **After a password reset** ([forgot_password](/api-reference/authentication#forgot-password), then [reset_password](/api-reference/authentication#reset-password)). Once, at the next sign-in: sign in with the new password, then unlock with the code and the new password. The same goes for an OpenID user who sets a password of their own with a reset: in a program with encryption on, that user then signs in with the password, because `open_id_login()` is refused there: usually with `ACCOUNT_EXISTS` (`The account already exists.`), and calling again with `merge` does not help. `INVALID_REQUEST` (`This account has its own password. Update the app to the latest Skapi SDK to sign in with OpenID, or sign in with the password.`) comes only when the reset code went to the e-mail the provider shares, after a 2.8.0 OpenID sign-in from a program with encryption off. In a program with encryption off, on skapi 2.8.0, both the password and OpenID sign-in work only when the reset code went to the e-mail the OpenID provider shares; otherwise the next OpenID sign-in replaces that password. See [A password of their own](/authentication/openid#a-password-of-their-own).
+- **After a password account is merged with OpenID** ([open_id_login](/api-reference/authentication#open-id-login) with `merge`). This matters in a program with encryption on, and only when the account already had encryption set up (it had signed in with its password while encryption was on); otherwise that sign-in sets encryption up and no code is needed. Once, at the first OpenID sign-in after the merge: sign in with `open_id_login()`, then unlock with the code. If the user still remembers the old password, `unlock_encryption()` with the old password works too. From then on, OpenID sign-ins on any device open the records by themselves. See [OpenID sign-ins](#openid-sign-ins).
+- **OpenID accounts only, rare:** after the project's OpenID logger is deleted and registered again, and once each time Skapi changes the server key the OpenID sign-in password is made with: sign in with `open_id_login()`, then unlock with the code. Only the code works here: the key is locked under an older OpenID sign-in password that no program ever saw. See [OpenID sign-ins](#openid-sign-ins).
+
+**It is not needed:**
+
+- For a normal sign-in, with a password or with OpenID, on any device.
+- For [change_password](/authentication/password#changing-the-password) while signed in: the SDK moves the key to the new password.
+- When your program turns encryption off and on again.
+- For a session restored from `storage`: it unlocks with `unlock_encryption(password)`, or with `open_id_login()` again for an OpenID user.
+
+**What the user does after a reset:** sign in with the new password (encryption stays locked), then unlock with the saved code and the new password:
+
+```python
+skapi.login("user@example.com", "new password")   # encryption stays locked: the keyring is sealed under the old password
+res = skapi.unlock_encryption_with_recovery_code("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", "new password")
+# {"status": "unlocked", "repaired": True, "encryptionRecoveryCode": "<a new code>"}
+```
+
+The records open, the key is locked again under the new password, so every later login unlocks normally, and a **new** code comes back in `encryptionRecoveryCode`. The old code is used up: show the new one and tell the user to keep it.
+
+The password must be the account's current password. skapi-py checks it with the server before it changes anything, because the keyring's old password wraps are replaced by one under this password: a mistyped password would leave the data openable by the new code only. A wrong password raises `INCORRECT_USERNAME_OR_PASSWORD` (`The password is not this account's current password.`) and the keyring and the saved code stay as they were. The check does not touch the signed-in session.
+
+**If the code is lost:** while the user is still signed in and unlocked, call [regenerate_encryption_recovery_code](/api-reference/encryption#regenerate-encryption-recovery-code) for a new one, and show it. After a reset with no code and no device still signed in and unlocked, the encrypted records cannot be opened again: not by you, and not by Skapi. With `"recovery": "none"` there is no code at all, so a reset always means the encrypted records are lost.
+
+### OpenID sign-ins
+
+After a merge of an account that already had encryption set up, after the OpenID logger is deleted and registered again, or after the server key changed, `open_id_login()` signs in but encryption stays locked. Unlock it with `unlock_encryption_with_recovery_code(code)` and **no** password: the program never sees the password of an OpenID sign-in, so it has none to give. After a merge, `unlock_encryption()` with the old password works too.
+
+```python
+skapi.open_id_login(token, "my-logger")    # signs in; encryption stays locked
+res = skapi.unlock_encryption_with_recovery_code("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
+# {"status": "unlocked", "repaired": False, "encryptionRecoveryCode": "<a new code>"}
+```
+
+This is a one-time step. In a session that `open_id_login()` signed in, the SDK keeps the sign-in password in memory for that session only (never in `storage`, logs or requests, and it is forgotten at `logout()` or any other sign-in). The unlock uses it to lock the key under that password too, so every later `open_id_login()`, on any device, opens encryption by itself. With recovery codes on, a new code comes back in `encryptionRecoveryCode`: show it and tell the user to keep it.
+
+A session restored from `storage` does not have that password: call `open_id_login()` again before you unlock. Otherwise the unlock opens that session only, and the next OpenID sign-in asks for the new code again.
 
 ## Encryption recovery codes
 
-**When a user forgets their password and resets it, they lose access to their encrypted private records, unless they saved their encryption recovery code.** The code is the only way back. It is not the code `forgot_password()` e-mails: that one resets the account password, this one unlocks the encrypted data.
+**When a user forgets their password and resets it, they lose access to their encrypted private records, unless they saved their encryption recovery code.** The code is the only way back, apart from a device still signed in and unlocked, which can make a new one. It is not the code `forgot_password()` e-mails: that one resets the account password, this one unlocks the encrypted data.
 
 There are two ways to get one, and both work only while the user still has access:
 
-1. **Shown once, at setup.** The first password login with encryption on creates the code. The next [get_connection_info](/api-reference/connection#get-connection-info) returns it in `"encryption_recovery"`, one time only:
+1. **Shown once, at setup.** The first sign-in with encryption on, with a password or with OpenID, creates the code. The next [get_connection_info](/api-reference/connection#get-connection-info) returns it in `"encryption_recovery"`, one time only:
 
 ```python
 skapi.login("user@example.com", "password")
@@ -149,17 +196,7 @@ info = skapi.get_connection_info()["encryption_recovery"]
 
 2. **A new one, any time, with [regenerate_encryption_recovery_code](/api-reference/encryption#regenerate-encryption-recovery-code).** It needs the user signed in and unlocked, and the old code stops working.
 
-After a password reset, sign in with the new password and unlock with the saved code, giving the new password so every later login unlocks normally. This is needed once:
-
-```python
-skapi.login("user@example.com", "new password")   # encryption stays locked: the keyring is sealed under the old password
-res = skapi.unlock_encryption_with_recovery_code("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", "new password")
-# {"status": "unlocked", "repaired": True, "encryptionRecoveryCode": "<a new code>"}
-```
-
-The password must be the account's current password. skapi-py checks it with the server before it changes anything, because the keyring's old password wraps are replaced by one under this password: a mistyped password would leave the data openable by the new code only. A wrong password raises `INCORRECT_USERNAME_OR_PASSWORD` (`The password is not this account's current password.`) and the keyring and the saved code stay as they were. The check does not touch the signed-in session.
-
-Using a code replaces it: save the new one. With `"recovery": "none"` no code is ever made.
+How the user uses the code, and when, is in [When the recovery code is needed](#when-the-recovery-code-is-needed). Using a code replaces it: save the new one. With `"recovery": "none"` no code is ever made.
 
 ## Sharing a record
 
