@@ -48,13 +48,9 @@ Records outside the `"private"` group are never encrypted.
 
 > The provider cannot recover the record's `data` by reading its own database. It *can* obtain that record's data key by serving a forged public key at the moment the user shares, which the user can detect by comparing key fingerprints, and which `trustPolicy: "strict"` prevents outright.
 
-Both are bounded by the password. The key is derived with PBKDF2 (600,000 rounds), so a short password falls to an offline attack. Encryption works with any valid account password, so it is exactly as strong as the password the user chose. **When you use client-side encryption, encourage your users to use longer passwords**, for example with a hint in your signup and password-change forms.
+Both are bounded by the password. For an OpenID user, that is the password Skapi makes for the account and hands to the SDK at each OpenID sign-in; the user never types it. The key is derived with PBKDF2 (600,000 rounds), so a short password falls to an offline attack. Encryption works with any valid account password, so it is exactly as strong as the password the user chose. **When you use client-side encryption, encourage your users to use longer passwords**, for example with a hint in your signup and password-change forms.
 
 ## Turning it on
-
-::: warning Users who log in with OpenID cannot use encryption
-An OpenID user ([open_id_login](/api-reference/authentication#open-id-login)) signs in through the provider, without a password, so a key made from a password would not protect anything from the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they **cannot save records with `"access_group": "private"`** (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`. Their other records work as usual.
-:::
 
 ```python
 from skapi import Skapi
@@ -89,9 +85,9 @@ rec["encrypted"]   # {"status": "encrypted", "recipients": ["<your user id>"]}
 
 ## Unlocking
 
-Signing in with a password ([login](/authentication/login), [signup](/authentication/signup) with `login`, or [verify_mfa](/authentication/mfa)) unlocks encryption. The first time, it also sets up the user's keyring: a random master key wrapped under the password, and a key pair for sharing. If two devices set it up for the same user at the same moment, the first keyring kept wins: the other device uses it and removes its own keyring and public key. An account left with a stray public key on top (by an older SDK, or a removal that failed) is repaired when it unlocks: the user's real public key is published again and the stray one is removed. A user who pinned the stray fingerprint gets `ENCRYPTION_PEER_KEY_CHANGED` and must pin the new one.
+Signing in with a password ([login](/authentication/login), [signup](/authentication/signup) with `login`, or [verify_mfa](/authentication/mfa)) unlocks encryption, and so does [open_id_login](#openid-users). The first time, it also sets up the user's keyring: a random master key wrapped under the password, and a key pair for sharing. If two devices set it up for the same user at the same moment, the first keyring kept wins: the other device uses it and removes its own keyring and public key. An account left with a stray public key on top (by an older SDK, or a removal that failed) is repaired when it unlocks: the user's real public key is published again and the stray one is removed. A user who pinned the stray fingerprint gets `ENCRYPTION_PEER_KEY_CHANGED` and must pin the new one.
 
-A session that did not sign in with a password stays locked: one restored from `storage`, or from [login_with_token](/api-reference/authentication#login-with-token). skapi-py never saves the master key. Unlock it with the password:
+A session that did not sign in with a password stays locked: one restored from `storage`, or from [login_with_token](/api-reference/authentication#login-with-token). skapi-py never saves the master key. Unlock it with the password (an OpenID user signs in again instead, see [OpenID users](#openid-users)):
 
 ```python
 skapi.get_encryption_status()
@@ -104,6 +100,12 @@ skapi.unlock_encryption("password")
 `unlock_encryption()` only opens encryption that is already set up. It is set up at the first login with the password, so an account that has never logged in with its password gets `NOT_EXISTS`.
 
 While locked, private records read as `data: None` with `encrypted: {"status": "failed", "reason": "NO_SESSION_KEY"}`, and writing one raises `ENCRYPTION_LOCKED`. [lock_encryption](/api-reference/encryption#lock-encryption) and [logout](/api-reference/authentication#logout) forget the keys. A lock keeps an encryption recovery code that was not collected yet, so the next `get_connection_info()` still returns it, once; a logout drops it.
+
+### OpenID users
+
+Encryption works for OpenID users with nothing extra to do. With encryption on, [open_id_login](/api-reference/authentication#open-id-login) signs in with the password Skapi makes for the account, and the SDK sets up and unlocks the keyring with that password, the same way as a password login. The first OpenID sign-in creates the keyring and the [encryption recovery code](#encryption-recovery-codes), so show the code to OpenID users too.
+
+The program never sees that password, so it cannot pass it to `unlock_encryption()`. To unlock a restored session of an OpenID user, call `open_id_login()` again.
 
 ## Reading what you cannot decrypt
 
@@ -123,6 +125,8 @@ With `"withheld": "sentinel"`, `data` is `{"__skapi_no_access__": True, "reason"
 ## Changing a password
 
 [change_password](/authentication/password) adds a wrap under the new password **before** the password changes. Encryption must be unlocked, or it raises `ENCRYPTION_LOCKED` and the password stays as it was.
+
+Every change to the keyring (a password change, an encryption recovery code used or made again) reads the keyring again right before it writes, and changes only its own wraps. When two devices change the keyring at the same time, neither removes what the other added.
 
 A **reset** ([forgot_password](/api-reference/authentication#forgot-password) and [reset_password](/api-reference/authentication#reset-password)) proves the e-mail address, not the old password, so it cannot open the keyring. After a reset, the user's encrypted data opens only with their encryption recovery code.
 
@@ -152,6 +156,8 @@ skapi.login("user@example.com", "new password")   # encryption stays locked: the
 res = skapi.unlock_encryption_with_recovery_code("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", "new password")
 # {"status": "unlocked", "repaired": True, "encryptionRecoveryCode": "<a new code>"}
 ```
+
+The password must be the account's current password. skapi-py checks it with the server before it changes anything, because the keyring's old password wraps are replaced by one under this password: a mistyped password would leave the data openable by the new code only. A wrong password raises `INCORRECT_USERNAME_OR_PASSWORD` (`The password is not this account's current password.`) and the keyring and the saved code stay as they were. The check does not touch the signed-in session.
 
 Using a code replaces it: save the new one. With `"recovery": "none"` no code is ever made.
 
@@ -186,7 +192,6 @@ Files uploaded to an encrypted private record are encrypted too. [get_file](/dat
 
 - **Size.** Encryption adds about a third, so a single record holds about 1.5 MB of data instead of 2 MB; more raises `ENCRYPTED_DATA_TOO_LARGE`. An update over 256 KB once encrypted is stored as a file next to the record; [post_records](/api-reference/database#post-records) refuses such updates, save them with `post_record`. A record holding more than one such file (left by older SDKs) is read from the newest, and the extra files are removed on its next update.
 - **Whole updates only.** `data` is one sealed value, so changing one field means read, change, write. Updating a record without `data` (only its index, tags, and so on) is fine.
-- **OpenID accounts cannot use encryption.** They sign in through the provider, without a password, so encryption would protect nothing against the provider. Their encryption stays locked (`OPENID_UNSUPPORTED`): they cannot save private records (`ENCRYPTION_LOCKED`), and encrypted records shared with them read as `None`.
 - **Reserved names.** `__skapi_enc__` in record data, `__skenc__` in a file field name, and the table `__skapi__keyring` (where each user's keyring lives).
 - **One project.** Encrypted records cannot be written to another project through `service`/`owner`; use a separate `Skapi` object.
 - **Server-side reads.** Nothing on the server can read encrypted data: no search on it, and the project owner sees `data` withheld.

@@ -30,7 +30,7 @@ skapi.get_encryption_status() -> dict
 
 ```python
 {"status": "disabled"}
-{"status": "locked", "reason": "NO_SESSION_KEY" | "OPENID_UNSUPPORTED", "user_id"?: ..., "fingerprint"?: ...}
+{"status": "locked", "reason": "NO_SESSION_KEY", "user_id"?: ..., "fingerprint"?: ...}
 {"status": "unlocked", "user_id": "...", "fingerprint": "..."}
 ```
 
@@ -82,6 +82,8 @@ skapi.unlock_encryption_with_recovery_code(code: str, password: str | None = Non
 
 Unlocks encryption with the saved encryption recovery code, for a user signed in after a password reset. With `password`, the keyring opens with that password from now on. The code is replaced by a new one.
 
+`password` must be the account's current password. It is checked with the server before the keyring changes; the check leaves the signed-in session as it is. In a session that [open_id_login](/api-reference/authentication#open-id-login) signed in, the program does not know the account's password, so it is not checked.
+
 ```python
 {"status": "unlocked", "repaired": bool, "encryptionRecoveryCode": "<new code>" | None}
 ```
@@ -91,6 +93,8 @@ Unlocks encryption with the saved encryption recovery code, for a user signed in
 | `INVALID_REQUEST` | `User login is required. Reset the password and log in first, then use the encryption recovery code.` |
 | `INVALID_PARAMETER` | `"code" is required.` |
 | `NOT_EXISTS` | `This account has no encryption keyring, so there is nothing to recover.` |
+| `INCORRECT_USERNAME_OR_PASSWORD` | `The password is not this account's current password.` (nothing is changed) |
+| `REQUEST_EXCEED` | `Too many attempts. Please try again later.` |
 | `ENCRYPTION_BAD_RECOVERY_CODE` | `That does not look like an encryption recovery code: expected 28 characters, got <n>.` / `... "<c>" is not a valid character.` / `That encryption recovery code has a typo in it: the check characters do not match.` / `That encryption recovery code did not open the keyring. ...` |
 
 ## regenerate_encryption_recovery_code

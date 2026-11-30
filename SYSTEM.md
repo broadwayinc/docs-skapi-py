@@ -75,7 +75,7 @@ A secret, such as a third-party API key, must never appear in the app's code: wh
 - A listing returns a dict with `list` and `endOfList`. For the next page, call again with the same query and `{"fetchMore": True}` until `endOfList` is `True`. Fetch only what you need instead of walking a whole table. Check each method's return shape: a few return a plain list. See [Paging](/database/fetch.md#paging).
 - Follow the naming rules for `table`, `index` and `tags`, and give every table query an `access_group`. See [Tables and Access Groups](/database/introduction.md) and [Indexes, Tags and Unique IDs](/database/index-tags.md).
 - Files go up as `files=[{"name": ..., "file": ...}]`, where `file` is a path, `bytes` (with a `filename`) or an open file object. Read or save them with `get_file()`: the `url` of a file outside `"public"` works only for a limited time. See [Files](/database/files.md#uploading-with-a-record).
-- Record encryption is off by default and needs `Skapi(..., encryption=True)`. A session restored from `storage` stays locked until `unlock_encryption(password)`. The program must show the user their encryption recovery code: a lost password without it means lost data. OpenID users cannot use it. See [Encrypting Private Data](/database/encryption.md#unlocking).
+- Record encryption is off by default and needs `Skapi(..., encryption=True)`. A session restored from `storage` stays locked until `unlock_encryption(password)`. The program must show the user their encryption recovery code: a lost password without it means lost data. It works for OpenID users too: `open_id_login()` unlocks it, and calling it again unlocks a restored session. See [Encrypting Private Data](/database/encryption.md#unlocking).
 
 ## Command Line Program Rules
 
