@@ -1,10 +1,20 @@
 # Version History
 
-### Current version: 2.8.0
+### Current version: 2.9.0
 
 ```
 pip install --upgrade skapi
 ```
+
+**2.9.0**
+
+Changes:
+
+- **`disable_mfa()` needs proof.** Turning two-step login off now takes a current code from the authenticator app or the account's password: `disable_mfa(code="123456")` or `disable_mfa(password=...)`, so a computer left signed in cannot switch the second step off. A wrong code raises `INVALID_CODE`, a wrong password `INCORRECT_USERNAME_OR_PASSWORD`, and two-step login stays on. The password is checked without touching the current login. In a session signed in with `open_id_login()` the user gives a code (a password is refused). An account with two-step login off already returns `"SUCCESS: MFA has been disabled."` without a check. **Breaking:** `disable_mfa()` with neither raises `INVALID_PARAMETER`; add the user's code or password to the call. See [Checking and turning it off](/authentication/mfa#checking-and-turning-it-off).
+- **`enable_mfa()` can sign out other devices.** Pass the account's `password` with the code, `enable_mfa(code, password=...)`, and the account is signed out on every other device while this `Skapi` object stays signed in, so a phone, computer or program signed in before two-step login was on cannot carry on without the code. A wrong password raises `INCORRECT_USERNAME_OR_PASSWORD` and nothing changes. Without `password` it works as before. See [Signing out other devices](/authentication/mfa#signing-out-other-devices).
+- **An authenticator code that was already used** now raises `INVALID_CODE` (`This authenticator code was already used. Wait for the next code.`) in [enable_mfa](/api-reference/authentication#enable-mfa) and `disable_mfa()`, as in `verify_mfa()`.
+- **Docs: two-step login and OpenID accounts.** Every case of an OpenID account with an authenticator app is now on one page: when `open_id_login()` asks for the code, when it refuses and the user signs in with the password, and what record encryption, merging and turning it off change. See [Two-step login and OpenID accounts](/authentication/mfa#two-step-login-and-openid-accounts).
+- `skapi.version` reads `"2.9.0"`.
 
 **2.8.0**
 

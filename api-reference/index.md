@@ -31,7 +31,7 @@ Every method of skapi-py 2.8.0. Each one raises [`SkapiError`](/introduction/err
 | [`open_id_login(token, id)`](/api-reference/authentication#open-id-login) | signs in through an OpenID provider |
 | [`anonymous_login()`](/api-reference/authentication#anonymous-login) | a temporary account without e-mail or password |
 | [`verify_anonymous_session()`](/api-reference/authentication#verify-anonymous-session) | checks a restored temporary account still exists |
-| [`setup_mfa()`](/api-reference/authentication#setup-mfa) / [`enable_mfa(code)`](/api-reference/authentication#enable-mfa) / [`disable_mfa()`](/api-reference/authentication#disable-mfa) / [`get_mfa_status()`](/api-reference/authentication#get-mfa-status) | two-step login with an authenticator app |
+| [`setup_mfa()`](/api-reference/authentication#setup-mfa) / [`enable_mfa(code, password=None)`](/api-reference/authentication#enable-mfa) / [`disable_mfa(code=None, password=None)`](/api-reference/authentication#disable-mfa) / [`get_mfa_status()`](/api-reference/authentication#get-mfa-status) | two-step login with an authenticator app |
 
 ## [Database](/api-reference/database)
 

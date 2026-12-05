@@ -327,14 +327,17 @@ Starts two-step login setup. Returns `{"secret": str, "uri": str}`: show `uri` (
 ## enable_mfa
 
 ```python
-skapi.enable_mfa(code: str) -> str
+skapi.enable_mfa(code: str, password: str | None = None) -> str
 ```
 
-Checks a code from the app and turns two-step login on. Returns `"SUCCESS: MFA has been enabled."`
+Checks a code from the app and turns two-step login on, after [setup_mfa](#setup-mfa). With `password` (the account password), the account is also signed out on every other device and this object stays signed in as the same user with a new login (an account that already has two-step login on keeps its devices). See [Signing out other devices](/authentication/mfa#signing-out-other-devices). Returns `"SUCCESS: MFA has been enabled."`
 
 | code | message |
 |---|---|
-| `INVALID_CODE` | `Incorrect authenticator code.` (nothing changed) |
+| `INVALID_CODE` | `Incorrect authenticator code.` / `This authenticator code was already used. Wait for the next code.` (nothing changed) |
+| `INCORRECT_USERNAME_OR_PASSWORD` | `The password is not this account's current password.` (nothing changed) |
+| `INVALID_REQUEST` | `This session was signed in with an OpenID provider and has no password to check. Turn on MFA without "password".` |
+| `INVALID_REQUEST` | `Every session was signed out, but this one could not sign in again. MFA is still off: sign in and turn it on again.` (this object is signed out too) |
 | `INVALID_REQUEST` | `Call setup_mfa() first.` |
 | `INVALID_PARAMETER` | `"code" should be the 6 digit code from the authenticator app.` |
 | `REQUEST_EXCEED` | `Too many attempts. Please try again later.` |
@@ -342,10 +345,19 @@ Checks a code from the app and turns two-step login on. Returns `"SUCCESS: MFA h
 ## disable_mfa
 
 ```python
-skapi.disable_mfa() -> str
+skapi.disable_mfa(code: str | None = None, password: str | None = None) -> str
 ```
 
-Turns two-step login off. Returns `"SUCCESS: MFA has been disabled."`
+Turns two-step login off for the signed-in user, after checking a current 6 digit code from the authenticator app (`code`) or the account's password (`password`). One of them is required. The password is checked without touching the current login. When both are given, the code is used. An account with two-step login off already returns `"SUCCESS: MFA has been disabled."` without a check. Returns `"SUCCESS: MFA has been disabled."`; the next login takes the password alone. See [Checking and turning it off](/authentication/mfa#checking-and-turning-it-off).
+
+| code | message |
+|---|---|
+| `INVALID_CODE` | `Incorrect authenticator code.` / `This authenticator code was already used. Wait for the next code.` (two-step login stays on; retry with the next code) |
+| `INCORRECT_USERNAME_OR_PASSWORD` | `The password is not this account's current password.` (two-step login stays on) |
+| `INVALID_REQUEST` | `This session was signed in with an OpenID provider and has no password to check. Give a current code from the authenticator app instead.` (a password given in a session `open_id_login()` signed in; a restored session may raise `INCORRECT_USERNAME_OR_PASSWORD` instead: give a code) |
+| `INVALID_PARAMETER` | `A current code from the authenticator app ("code") or the account password ("password") is required to turn off MFA.` |
+| `INVALID_PARAMETER` | `"code" should be the 6 digit code from the authenticator app.` |
+| `REQUEST_EXCEED` | `Too many attempts. Please try again later.` |
 
 ## get_mfa_status
 
