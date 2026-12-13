@@ -8,7 +8,7 @@ Every method raises [`SkapiError`](/introduction/errors) with a `code` and a `me
 skapi.consume_ticket(ticket_id: str, method: str = "POST", data: dict | None = None, auth: bool = False) -> Any
 ```
 
-Calls a ticket of the project, at `https://<first 4 characters of the Project ID>.skapi.dev/`.
+Calls a ticket of the project, at `https://<first 4 characters of the Service ID>.skapi.dev/`. The SDK reads the Service ID out of the Project ID; the two are different values.
 
 | argument | |
 |---|---|
