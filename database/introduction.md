@@ -67,24 +67,6 @@ Every other access group is refused to a signed-out caller, with `INVALID_PARAME
 Public means public. Anyone who knows your Project ID can read every public record in full, also without your app. Never save personal or secret data in a public record.
 :::
 
-### Require Login
-
-The server serves public records to everyone. This SDK looks at one project setting first, **Require Login**, and a project that has never set it counts as on. While it is on, [get_records](/api-reference/database#get-records) raises `REQUIRE_LOGIN` for a signed-out caller before anything is sent.
-
-To read public records without asking for an account, sign in with [anonymous_login](/authentication/anonymous) when that happens. It makes a temporary account and needs no e-mail or password:
-
-```python
-try:
-    posts = skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
-except SkapiError as err:
-    if err.code != "REQUIRE_LOGIN":
-        raise
-    skapi.anonymous_login()
-    posts = skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
-```
-
-The message is `This project requires users to sign in before reading its database, so "get_records" is not available to a signed-out visitor.` Signed-in users are not affected, and neither are [get_tables, get_tags, get_indexes and get_unique_id](/database/index-tags#table-tag-and-index-information).
-
 ## Next
 
 - [Creating Records](/database/create)

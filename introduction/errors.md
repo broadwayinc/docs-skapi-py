@@ -32,7 +32,6 @@ The codes are the same ones skapi-js uses, so a check written for one works for 
 | `INVALID_CODE` | Wrong authenticator code. Try the next one. |
 | `SIGNUP_CONFIRMATION_NEEDED` | The user has not confirmed their signup yet. |
 | `USER_IS_DISABLED` | The account is disabled. See [User Profile](/authentication/profile). |
-| `REQUIRE_LOGIN` | Nobody is signed in and the project's Require Login setting is on. See [Reading while signed out](/database/introduction#reading-while-signed-out). |
 | `REQUEST_EXCEED` | Too many attempts. Wait and try again. |
 | `TOO_MANY_REQUESTS` | The server kept answering "too many requests" after 6 automatic retries. |
 | `NETWORK_ERROR` | No answer came back. The message ends with the reason, for example `Network error: [Errno -2] Name or service not known`. The user stays signed in; try again when the network is back. A message with `CERTIFICATE_VERIFY_FAILED` is a Python setup problem, not the network: see [macOS: CERTIFICATE_VERIFY_FAILED](/introduction/getting-started#macos-certificate-verify-failed-on-the-first-call). |
