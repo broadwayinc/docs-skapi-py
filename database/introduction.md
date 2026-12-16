@@ -55,21 +55,35 @@ They cannot delete records either: [delete_records](/api-reference/database#dele
 
 ## Reading while signed out
 
-A signed-out caller can read only `"public"` records. Naming any other access group raises `INVALID_PARAMETER`: `Unsigned users have no access to records with access group.`
+**Public records are for everyone, signed in or not.** Your users need an account to save their own data, not to read what is public:
+
+```python
+posts = skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
+```
+
+Every other access group is refused to a signed-out caller, with `INVALID_PARAMETER`: `Unsigned users have no access to records with access group.`
+
+::: warning
+Public means public. Anyone who knows your Project ID can read every public record in full, also without your app. Never save personal or secret data in a public record.
+:::
 
 ### Require Login
 
-When the project's **Require Login** setting is on (in the project settings on skapi.com), [get_records](/api-reference/database#get-records) refuses signed-out callers before anything is sent:
+The server serves public records to everyone. This SDK looks at one project setting first, **Require Login**, and a project that has never set it counts as on. While it is on, [get_records](/api-reference/database#get-records) raises `REQUIRE_LOGIN` for a signed-out caller before anything is sent.
+
+To read public records without asking for an account, sign in with [anonymous_login](/authentication/anonymous) when that happens. It makes a temporary account and needs no e-mail or password:
 
 ```python
 try:
-    skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
+    posts = skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
 except SkapiError as err:
-    if err.code == "REQUIRE_LOGIN":
-        print("Sign in first")
+    if err.code != "REQUIRE_LOGIN":
+        raise
+    skapi.anonymous_login()
+    posts = skapi.get_records({"table": {"name": "posts", "access_group": "public"}})
 ```
 
-The message is `This project requires users to sign in before reading its database, so "get_records" is not available to a signed-out visitor.` Signed-in users are not affected, and neither are [get_tables, get_tags, get_indexes and get_unique_id](/database/index-tags#table-tag-and-index-information). The setting is a guard in the SDK, not an access rule on the server: data that must stay hidden from signed-out callers belongs in an access group above `"public"`.
+The message is `This project requires users to sign in before reading its database, so "get_records" is not available to a signed-out visitor.` Signed-in users are not affected, and neither are [get_tables, get_tags, get_indexes and get_unique_id](/database/index-tags#table-tag-and-index-information).
 
 ## Next
 
