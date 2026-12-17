@@ -34,14 +34,14 @@ Calls another API from Skapi's server.
 | `multipart` | bool | Send `form` as `multipart/form-data`. Files are `{"file", "filename"?, "content_type"?}` dicts or `bytes`. |
 | `responseType` | `"json"` or `"text"` | Reshapes the answer. An envelope is returned unchanged. |
 | `cref` | str | Your own reference for this request: 1 to 64 letters, digits, `_` or `-`. Stored on it and handed back by the reply, [forward_request_history](#forward-request-history), [forward_request_status](#forward-request-status) and [forward_request_read](#forward-request-read), so a send whose reply was lost can be found instead of sent again. Make a new one per request. |
-| `notify` | bool | Status push for a queued request of a signed-in user: each status change arrives over the realtime connection, and the poll reads the request when one arrives and otherwise once a minute. The reply has `"notify": True` when the server accepted it; otherwise nothing changes. See [on_request_status](#on-request-status). |
+| `notify` | bool | Status push for a queued request of a signed-in user, on by default since 2.9.6 (`False` turns it off): each status change arrives over the realtime connection, and the poll reads the request when one arrives and otherwise once a minute. The reply has `"notify": True` when the server accepted it; otherwise nothing changes. See [on_request_status](#on-request-status). |
 
 `"$ACCESS_TOKEN"` anywhere in `url`, `headers`, `data` or `params` becomes the signed-in user's access token (empty when signed out).
 
 Returns:
 
 - no `queue`, `poll` or `stream`: the destination's answer, parsed JSON or text, even when it looks like `{"status": "pending", "id": ...}`. Its status code is not returned.
-- `queue` without `poll`: `{"id", "status": "pending", "queue_name", "in_queue", "request_id"}`, plus `"cref"` and `"notify": True` when those were given and accepted.
+- `queue` without `poll`: `{"id", "status": "pending", "queue_name", "in_queue", "request_id"}`, plus `"cref"` when it was given and `"notify": True` when status push was accepted.
 - `poll` or `stream`: what [forward_request_poll](#forward-request-poll) returns once the request settles.
 
 ### Errors
@@ -353,7 +353,7 @@ Returns:
 skapi.on_request_status(callback: Callable[[dict], None]) -> Callable[[], None]
 ```
 
-Listens to status changes of the signed-in user's requests sent with `notify`, including ones this program holds no poll for (a request the server queued as the continuation of one, or a request sent from another device). Returns a function that removes the listener. `callback` runs on a background thread with one of:
+Listens to status changes of the signed-in user's requests sent with `notify` (on by default for queued requests since 2.9.6), including ones this program holds no poll for (a request the server queued as the continuation of one, or a request sent from another device). Returns a function that removes the listener. `callback` runs on a background thread with one of:
 
 ```python
 {"type": "status", "id": "<stamp>:<entropy>", "queue": "...", "status": "running",

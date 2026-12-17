@@ -225,13 +225,13 @@ The reply, [forward_request_history](/api-reference/api-bridge#forward-request-h
 
 ### Status push with notify
 
-`"notify": True` on a queued request of a signed-in user sends each status change of it (pending, running, resolved, failed, cancelled) over the user's realtime connection. Its poll then reads the request when a change arrives, and otherwise once a minute, instead of at every interval. The reply says `"notify": True` when the server accepted it; with an older server, or no connection, the poll simply runs at its interval.
+With `notify`, each status change of a queued request (pending, running, resolved, failed, cancelled) is sent over the signed-in user's realtime connection. Since 2.9.6 it is **on by default**: when a user is signed in and the request is queued (you named a `queue`, or passed `poll` or `stream`, which make one), the SDK sends `"notify": True` unless you pass `notify` yourself. `"notify": False` turns it off: the poll reads at every interval and the SDK opens no realtime connection for it. Its poll then reads the request when a change arrives, and otherwise once a minute, instead of at every interval. The reply says `"notify": True` when the server accepted it; with an older server, or no connection, the poll simply runs at its interval.
 
 ```python
-answer = skapi.forward_request({"url": url, "data": data, "queue": "images", "notify": True, "poll": 1000})
+answer = skapi.forward_request({"url": url, "data": data, "queue": "images", "poll": 1000})  # notify is on by default
 
 # or wait for it later
-env = skapi.forward_request({"url": url, "data": data, "queue": "images", "notify": True})
+env = skapi.forward_request({"url": url, "data": data, "queue": "images"})
 answer = skapi.forward_request_poll(env["request_id"], notify=env.get("notify", False))
 ```
 
