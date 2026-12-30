@@ -168,10 +168,12 @@ Each item: `table`, `tag`, `number_of_records`.
 
 ### get_indexes
 
-`table` is required.
+Without `table` the indexes of every table are searched. An index of the same name in two tables is two items, each with its own `table` and numbers.
 
 ```python
-skapi.get_indexes({"table": "albums"})                    # every index
+skapi.get_indexes()                                       # every index of every table
+skapi.get_indexes({"index": "year"})                      # "year" of each table that has it
+skapi.get_indexes({"table": "albums"})                    # every index of "albums"
 skapi.get_indexes({"table": "albums", "index": "year"})   # exactly "year"
 skapi.get_indexes({"table": "albums", "index": "Band."})  # the children of "Band."
 ```

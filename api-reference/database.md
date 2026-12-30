@@ -214,10 +214,10 @@ With no query at all: every tag in the project, most used first. Each item: `{"t
 ## get_indexes
 
 ```python
-skapi.get_indexes(query: dict, fetch_options: dict | None = None) -> dict
+skapi.get_indexes(query: dict | None = None, fetch_options: dict | None = None) -> dict
 ```
 
-No sign-in needed. Lists the indexes of a table. See [get_indexes](/database/index-tags#get-indexes).
+No sign-in needed. Lists the indexes of a table, or of every table without `table`. See [get_indexes](/database/index-tags#get-indexes).
 
 | query key | |
 |---|---|
