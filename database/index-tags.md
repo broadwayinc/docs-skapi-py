@@ -161,6 +161,7 @@ skapi.get_tags({"table": "albums"})                             # every tag in "
 skapi.get_tags({"tag": "jazz"})                                 # "jazz" in every table
 skapi.get_tags({"table": "albums", "tag": "jazz"})              # exactly "jazz" in "albums"
 skapi.get_tags({"table": "albums", "tag": "ja", "condition": ">="})  # starting with "ja"
+skapi.get_tags({"tag": "ja", "condition": ">="})                # starting with "ja", in every table
 ```
 
 Each item: `table`, `tag`, `number_of_records`.
