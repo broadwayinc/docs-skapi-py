@@ -87,4 +87,6 @@ skapi.get_newsletters({"searchFor": "subject", "value": "Spring menu", "group": 
 
 Group `0` is open to anyone. Groups `1` to `99` need a signed-in user whose access group is at least that number. Named groups follow the access the owner set.
 
+The `url` of a public newsletter is permanent. The `url` of a newsletter that needs a sign-in (group `1` or higher, or a named group limited to signed-in users) works for 1 hour, so do not store it: list the newsletters again for a new one.
+
 Each row: `message_id`, `timestamp`, `subject`, `url`, `group`, and `complaint`, `read`, `bounced`, `delivered`, `dry`, which only the project owner sees filled in. The paging options are the same as for [`get_records()`](/database/fetch#paging).
