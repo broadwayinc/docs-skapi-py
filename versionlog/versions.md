@@ -1,10 +1,15 @@
 # Version History
 
-### Current version: 2.9.11
+### Current version: 2.9.12
 
 ```
 pip install --upgrade skapi
 ```
+
+**2.9.12**
+
+- **`get_tables()` tells when a table last changed.** `last_updated` is the time a record in the table was last added, edited, moved to another access group, or deleted. See [get_tables](/database/index-tags#get-tables).
+- **`get_tags()` can list the least used tags first**, with `{"ascending": True}` in `fetch_options`. Without a table and a tag it was ignored and the most used tags always came first.
 
 **2.9.11**
 

@@ -151,12 +151,15 @@ skapi.get_tables({"table": "my_", "condition": ">="})   # names starting with "m
 skapi.get_tables({"table": "_archive", "condition": "<="})  # names ending with "_archive"
 ```
 
-Each item: `table`, `number_of_records`, `size`, and `number_of_records_in_access_group_<group>` for the groups you may see (`public` for everyone, up to your own group when signed in).
+Each item: `table`, `number_of_records`, `size`, `last_updated`, and `number_of_records_in_access_group_<group>` for the groups you may see (`public` for everyone, up to your own group when signed in).
+
+`last_updated` is when a record in the table was last added, edited, moved to another access group, or deleted, as a 13 digit timestamp. It follows a change within a few seconds. A table that has not changed since December 31, 2026 has none until its next change.
 
 ### get_tags
 
 ```python
 skapi.get_tags()                                                # every tag, most used first
+skapi.get_tags({}, {"ascending": True})                          # every tag, least used first
 skapi.get_tags({"table": "albums"})                             # every tag in "albums"
 skapi.get_tags({"tag": "jazz"})                                 # "jazz" in every table
 skapi.get_tags({"table": "albums", "tag": "jazz"})              # exactly "jazz" in "albums"
